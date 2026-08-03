@@ -3,6 +3,15 @@
 Arduino/PlatformIO firmware based on TinyFSK by Andrew T. Flowers, K0SM, with
 OK2ZAW's PTT sequencer modifications. See [src/TinyFSK_ZAW_01.cpp](src/TinyFSK_ZAW_01.cpp).
 
+<p align="center">
+  <img src="doc/easyfsk_00.jpg" alt="EasyFSK interface with included accessories" width="500"><br>
+  <img src="doc/easyfsk_all.jpg" alt="EasyFSK connector panels (front, TRX/PA, USB/sound card)" width="800">
+</p>
+
+## Where to buy
+
+EasyFSK boards/kits: [hamparts.shop](https://hamparts.shop/search?controller=search&s=easyFSK)
+
 ## PTT/PA Timing Configuration
 
 While in the `~` configuration menu:
