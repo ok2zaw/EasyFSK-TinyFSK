@@ -12,6 +12,10 @@ OK2ZAW's PTT sequencer modifications. See [src/TinyFSK_ZAW_01.cpp](src/TinyFSK_Z
 
 EasyFSK boards/kits: [hamparts.shop](https://hamparts.shop/search?controller=search&s=easyFSK)
 
+## Manual
+
+Full user manual: [hamparts.shop/blog/easyfsk-manual.html](https://hamparts.shop/blog/easyfsk-manual.html)
+
 ## PTT/PA Timing Configuration
 
 While in the `~` configuration menu:
