@@ -16,6 +16,20 @@ EasyFSK boards/kits: [hamparts.shop](https://hamparts.shop/search?controller=sea
 
 Full user manual: [hamparts.shop/blog/easyfsk-manual.html](https://hamparts.shop/blog/easyfsk-manual.html)
 
+## IonoTTY: modern RTTY decoder with EasyFSK support
+
+**[IonoTTY](https://github.com/ok2zaw/IonoTTY/tree/main)** is a new, modern
+RTTY decoder for Windows with built-in support for the EasyFSK TNC. It
+replaces `MMTTY.EXE` in N1MM Logger+ and DXLog: it runs three decoders at
+once (DeepRTTY neural network, ML and ATC + Bayes) and transmits FSK directly
+through EasyFSK, EasyFSK PLUS or TinyFSK, or AFSK over TCI.
+
+<p align="center">
+  <a href="https://github.com/ok2zaw/IonoTTY/tree/main">
+    <img src="https://raw.githubusercontent.com/ok2zaw/IonoTTY/main/docs/okno-siroke.png" alt="IonoTTY RTTY decoder window" width="800">
+  </a>
+</p>
+
 ## Firmware update (web flasher)
 
 The easiest way to install the latest firmware release:
