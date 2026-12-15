@@ -1,0 +1,110 @@
+# Builds the firmware, publishes a GitHub release (on tag push) and deploys
+# the web flasher with the latest released firmware to GitHub Pages.
+#
+# Release:      git tag v2.2.1 && git push origin v2.2.1
+# Redeploy web: Actions -> "Release & web flasher" -> Run workflow
+#               (rebuilds the latest v* tag, uses flasher/ from main)
+
+name: Release & web flasher
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: release-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Pick firmware tag
+        id: tag
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            TAG="$GITHUB_REF_NAME"
+          else
+            TAG=$(git tag --list 'v*' --sort=-v:refname | head -n1)
+          fi
+          [[ -n "$TAG" ]] || { echo "No v* tag found"; exit 1; }
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "Firmware tag: $TAG"
+
+      - name: Check out firmware sources at tag
+        run: git worktree add fw "${{ steps.tag.outputs.tag }}"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Install PlatformIO
+        run: pip install platformio
+
+      - name: Build firmware
+        working-directory: fw
+        run: pio run -e nanoatmega328
+
+      - name: Prepare release files and web flasher
+        id: prep
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          VERSION=$(sed -n 's/^#define VERSION "\([0-9][0-9.]*\).*/\1/p' fw/src/TinyFSK_ZAW_01.cpp)
+          [[ "v$VERSION" == "$TAG" ]] || echo "::warning::Tag $TAG does not match firmware VERSION $VERSION"
+          HEX="EasyFSK-TinyFSK-$TAG.hex"
+
+          mkdir -p site/firmware
+          cp flasher/index.html site/
+          cp fw/.pio/build/nanoatmega328/firmware.hex "site/firmware/$HEX"
+
+          # Release notes = the "### vX.Y.Z" section of the README changelog
+          awk -v h="### $TAG" '$0==h{f=1;next} f&&/^#/{exit} f' fw/README.md \
+            | sed '/./,$!d' > notes.md
+          [[ -s notes.md ]] || echo "Firmware $TAG" > notes.md
+
+          DATE=$(git -C fw log -1 --format=%cs)
+          jq -n --arg v "$VERSION" --arg t "$TAG" --arg d "$DATE" --arg h "$HEX" \
+                --arg n "$(cat notes.md)" \
+                --arg u "https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG" \
+                '{version:$v, tag:$t, date:$d, hex:$h, notes:$n, url:$u}' \
+                > site/firmware/latest.json
+          cat site/firmware/latest.json
+          echo "hex=$HEX" >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "site/firmware/${{ steps.prep.outputs.hex }}" --clobber
+          else
+            gh release create "$TAG" "site/firmware/${{ steps.prep.outputs.hex }}" \
+              --title "EasyFSK TinyFSK $TAG" --notes-file notes.md
+          fi
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

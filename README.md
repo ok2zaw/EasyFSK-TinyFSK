@@ -16,6 +16,16 @@ EasyFSK boards/kits: [hamparts.shop](https://hamparts.shop/search?controller=sea
 
 Full user manual: [hamparts.shop/blog/easyfsk-manual.html](https://hamparts.shop/blog/easyfsk-manual.html)
 
+## Firmware update (web flasher)
+
+The easiest way to install the latest firmware release:
+**[ok2zaw.github.io/EasyFSK-TinyFSK](https://ok2zaw.github.io/EasyFSK-TinyFSK/)**
+
+Open it in Chrome or Edge on a desktop computer, connect EasyFSK via USB,
+close your logging software and click *Connect & flash*. Your settings stored
+in EEPROM are kept. Firmware files are also attached to each
+[release](https://github.com/ok2zaw/EasyFSK-TinyFSK/releases).
+
 ## PTT/PA Timing Configuration
 
 While in the `~` configuration menu:

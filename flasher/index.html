@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EasyFSK Web Flasher</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #ffffff; --text: #1c1f24; --muted: #5d6673;
+    --line: #dde1e7; --accent: #1f6feb; --accent-text: #ffffff;
+    --ok: #1a7f37; --err: #cf222e; --warn-bg: #fff8e5; --warn-line: #e5c56b;
+    --log-bg: #f0f2f5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14171c; --card: #1c2027; --text: #e6e9ee; --muted: #9aa4b2;
+      --line: #2d333d; --accent: #4c8dff; --accent-text: #0b0d10;
+      --ok: #3fb950; --err: #ff7b72; --warn-bg: #2b2412; --warn-line: #6b5a23;
+      --log-bg: #12151a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 680px; margin: 0 auto; padding: 32px 20px 48px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+    padding: 20px; margin-bottom: 16px;
+  }
+  .card h2 { font-size: 1rem; margin: 0 0 12px; display: flex; gap: 10px; align-items: center; }
+  .step {
+    display: inline-flex; width: 24px; height: 24px; border-radius: 50%;
+    background: var(--accent); color: var(--accent-text);
+    font-size: .8rem; align-items: center; justify-content: center; flex: none;
+  }
+  .fw-version { font-size: 1.25rem; font-weight: 600; }
+  .muted { color: var(--muted); font-size: .9rem; }
+  .notes { white-space: pre-wrap; font-size: .9rem; color: var(--muted); margin: 8px 0 0; }
+  label.radio { display: flex; gap: 8px; align-items: baseline; margin: 6px 0; cursor: pointer; }
+  input[type=file] { margin: 6px 0 0 26px; font-size: .9rem; }
+  button {
+    font: inherit; font-weight: 600; border-radius: 8px; padding: 10px 18px;
+    border: 1px solid var(--accent); background: var(--accent); color: var(--accent-text);
+    cursor: pointer;
+  }
+  button.secondary { background: transparent; color: var(--accent); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  progress { width: 100%; height: 10px; margin: 16px 0 4px; accent-color: var(--accent); }
+  #status { font-weight: 600; min-height: 1.5em; }
+  #status.ok { color: var(--ok); }
+  #status.err { color: var(--err); }
+  pre#log {
+    background: var(--log-bg); border: 1px solid var(--line); border-radius: 8px;
+    padding: 10px 12px; font: 12.5px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+    max-height: 220px; overflow: auto; margin: 12px 0 0; white-space: pre-wrap;
+  }
+  .warn {
+    background: var(--warn-bg); border: 1px solid var(--warn-line); border-radius: 10px;
+    padding: 14px 16px; margin-bottom: 16px;
+  }
+  ul.tips { margin: 0; padding-left: 20px; font-size: .9rem; color: var(--muted); }
+  a { color: var(--accent); }
+  footer { color: var(--muted); font-size: .85rem; margin-top: 24px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>EasyFSK Web Flasher</h1>
+  <p class="sub">Update the TinyFSK firmware in your EasyFSK interface straight from the browser. No software to install.</p>
+
+  <div id="unsupported" class="warn" hidden>
+    <strong>This browser cannot access serial ports.</strong><br>
+    Please open this page in <strong>Google Chrome</strong> or <strong>Microsoft Edge</strong> on a desktop computer
+    (Windows, macOS, Linux). Firefox and Safari do not support Web Serial.
+  </div>
+
+  <section class="card">
+    <h2><span class="step">1</span>Firmware</h2>
+    <label class="radio">
+      <input type="radio" name="src" value="latest" checked>
+      <span>
+        Latest release: <span class="fw-version" id="fwVersion">loading…</span>
+        <span class="muted" id="fwDate"></span>
+      </span>
+    </label>
+    <div class="notes" id="fwNotes"></div>
+    <label class="radio" style="margin-top:12px">
+      <input type="radio" name="src" value="file">
+      <span>Local <code>.hex</code> file</span>
+    </label>
+    <input type="file" id="hexFile" accept=".hex,.ihex,.ihx" disabled>
+  </section>
+
+  <section class="card">
+    <h2><span class="step">2</span>Flash</h2>
+    <ul class="tips">
+      <li>Connect EasyFSK with a USB cable.</li>
+      <li>Close your logging / RTTY software (N1MM, DXLog, Win-Test, MMTTY…), which keeps the port busy.</li>
+      <li>Click <em>Connect &amp; flash</em> and pick the EasyFSK serial port
+        (usually <em>USB-SERIAL CH340</em> or <em>usbserial</em>).</li>
+      <li>Your settings (baud rate, polarity, PTT/PA timing) are kept.</li>
+    </ul>
+    <div class="row" style="margin-top:16px">
+      <button id="flashBtn" disabled>Connect &amp; flash</button>
+      <button id="checkBtn" class="secondary" disabled>Check installed version</button>
+    </div>
+    <progress id="progress" value="0" max="100" hidden></progress>
+    <div id="status"></div>
+    <pre id="log" hidden></pre>
+  </section>
+
+  <section class="card">
+    <h2>Troubleshooting</h2>
+    <ul class="tips">
+      <li><strong>No port in the list:</strong> install the CH340 USB driver, try another cable (some are charge-only) or another USB port.</li>
+      <li><strong>"Failed to open serial port":</strong> another program is using it. Close it, or unplug and re-plug EasyFSK.</li>
+      <li><strong>"Bootloader not responding":</strong> unplug and re-plug EasyFSK and try again.
+        If it still fails, use the <a href="https://github.com/ok2zaw/EasyFSK-TinyFSK">PlatformIO project</a> instead.</li>
+      <li>If flashing is interrupted, just flash again. The bootloader is never overwritten.</li>
+    </ul>
+  </section>
+
+  <footer>
+    Firmware based on TinyFSK by Andrew T. Flowers, K0SM, with OK2ZAW modifications.
+    <a href="https://github.com/ok2zaw/EasyFSK-TinyFSK">Source &amp; releases</a> ·
+    <a href="https://hamparts.shop/blog/easyfsk-manual.html">Manual</a> ·
+    <a href="https://hamparts.shop/search?controller=search&s=easyFSK">hamparts.shop</a>
+  </footer>
+</main>
+
+<script>
+'use strict';
+
+// ---------- constants ----------
+const PAGE_SIZE = 128;            // ATmega328P flash page, bytes
+const MAX_APP = 30720;            // 32 KiB minus 2 KiB bootloader area
+const BOOT_BAUDS = [115200, 57600]; // Optiboot (new Nano bootloader), then old ATmegaBOOT
+const APP_BAUD = 9600;            // TinyFSK serial speed
+const SIGNATURES = { '1e950f': 'ATmega328P', '1e9514': 'ATmega328' };
+
+const STK_OK = 0x10, STK_INSYNC = 0x14, CRC_EOP = 0x20;
+const STK_GET_SYNC = 0x30, STK_ENTER_PROGMODE = 0x50, STK_LEAVE_PROGMODE = 0x51,
+      STK_LOAD_ADDRESS = 0x55, STK_PROG_PAGE = 0x64, STK_READ_PAGE = 0x74,
+      STK_READ_SIGN = 0x75;
+
+// ---------- helpers ----------
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const hex2 = b => b.toString(16).padStart(2, '0');
+
+function log(msg) {
+  const el = $('log');
+  el.hidden = false;
+  el.textContent += msg + '\n';
+  el.scrollTop = el.scrollHeight;
+}
+function status(msg, cls = '') {
+  const el = $('status');
+  el.textContent = msg;
+  el.className = cls;
+}
+function progress(pct) {
+  const el = $('progress');
+  el.hidden = pct == null;
+  if (pct != null) el.value = pct;
+}
+
+// ---------- Intel HEX ----------
+function parseIntelHex(text) {
+  const mem = new Uint8Array(MAX_APP).fill(0xff);
+  let base = 0, top = 0, eof = false, lineNo = 0;
+  for (const raw of text.split(/\r?\n/)) {
+    lineNo++;
+    const line = raw.trim();
+    if (!line) continue;
+    if (line[0] !== ':' || line.length < 11 || line.length % 2 !== 1)
+      throw new Error(`HEX line ${lineNo}: malformed`);
+    const b = line.slice(1).match(/../g).map(h => {
+      const v = parseInt(h, 16);
+      if (Number.isNaN(v)) throw new Error(`HEX line ${lineNo}: not hex`);
+      return v;
+    });
+    const len = b[0], addr = (b[1] << 8) | b[2], type = b[3];
+    if (b.length !== len + 5) throw new Error(`HEX line ${lineNo}: bad length`);
+    if ((b.reduce((s, x) => s + x, 0) & 0xff) !== 0) throw new Error(`HEX line ${lineNo}: bad checksum`);
+    const data = b.slice(4, 4 + len);
+    if (type === 0x00) {
+      const a = base + addr;
+      if (a + len > MAX_APP) throw new Error(`Firmware too large (address 0x${a.toString(16)} is in the bootloader area)`);
+      mem.set(data, a);
+      top = Math.max(top, a + len);
+    } else if (type === 0x01) { eof = true; break; }
+    else if (type === 0x02) base = ((data[0] << 8) | data[1]) << 4;
+    else if (type === 0x04) base = ((data[0] << 8) | data[1]) << 16;
+    // 0x03 / 0x05 (start address) are irrelevant for AVR
+  }
+  if (!eof) throw new Error('HEX file is incomplete (no end-of-file record)');
+  if (top === 0) throw new Error('HEX file contains no data');
+  return mem.slice(0, Math.ceil(top / PAGE_SIZE) * PAGE_SIZE);
+}
+
+// ---------- serial link ----------
+class SerialLink {
+  constructor(port) { this.port = port; this.buf = []; this.wake = null; }
+
+  async open(baudRate) {
+    await this.port.open({ baudRate, bufferSize: 4096 });
+    this.writer = this.port.writable.getWriter();
+    this.reader = this.port.readable.getReader();
+    this.loopDone = this._loop();
+  }
+
+  async _loop() {
+    try {
+      for (;;) {
+        const { value, done } = await this.reader.read();
+        if (done) break;
+        if (value) { for (const b of value) this.buf.push(b); if (this.wake) this.wake(); }
+      }
+    } catch (e) { /* port closed or device lost */ }
+  }
+
+  flush() { this.buf.length = 0; }
+
+  async read(n, timeout) {
+    const end = performance.now() + timeout;
+    while (this.buf.length < n) {
+      const left = end - performance.now();
+      if (left <= 0) throw new Error('timeout');
+      await new Promise(r => { this.wake = r; setTimeout(r, Math.min(left, 50)); });
+    }
+    return this.buf.splice(0, n);
+  }
+
+  write(bytes) { return this.writer.write(Uint8Array.from(bytes)); }
+
+  setDtrRts(v) { return this.port.setSignals({ dataTerminalReady: v, requestToSend: v }); }
+
+  async close() {
+    try { await this.reader.cancel(); } catch (e) {}
+    await this.loopDone;
+    try { this.reader.releaseLock(); } catch (e) {}
+    try { this.writer.releaseLock(); } catch (e) {}
+    try { await this.port.close(); } catch (e) {}
+  }
+}
+
+// ---------- STK500v1 (Arduino bootloader) ----------
+async function stk(link, bytes, respLen = 0, timeout = 600) {
+  await link.write([...bytes, CRC_EOP]);
+  const r = await link.read(respLen + 2, timeout).catch(() => {
+    throw new Error(`no answer from bootloader (command 0x${hex2(bytes[0])})`);
+  });
+  if (r[0] !== STK_INSYNC || r[r.length - 1] !== STK_OK)
+    throw new Error(`bootloader out of sync (command 0x${hex2(bytes[0])}: ${r.map(hex2).join(' ')})`);
+  return r.slice(1, -1);
+}
+
+async function resetIntoBootloader(link) {
+  // Same sequence as avrdude: DTR/RTS low, then high -> RESET pulse via 100nF cap.
+  await link.setDtrRts(false);
+  await sleep(250);
+  await link.setDtrRts(true);
+  await sleep(50);
+}
+
+async function getSync(link) {
+  for (let i = 0; i < 12; i++) {
+    link.flush();
+    await link.write([STK_GET_SYNC, CRC_EOP]);
+    try {
+      const r = await link.read(2, 250);
+      if (r[0] === STK_INSYNC && r[1] === STK_OK) {
+        await sleep(30);
+        link.flush();
+        return true;
+      }
+    } catch (e) { /* retry */ }
+  }
+  return false;
+}
+
+async function connectBootloader(port) {
+  for (const baud of BOOT_BAUDS) {
+    const link = new SerialLink(port);
+    try {
+      await link.open(baud);
+    } catch (e) {
+      throw new Error('Failed to open serial port. Is another program (logger, terminal, PlatformIO) using it?');
+    }
+    log(`Resetting board, looking for bootloader at ${baud} baud…`);
+    await resetIntoBootloader(link);
+    if (await getSync(link)) { log(`Bootloader answered at ${baud} baud.`); return link; }
+    await link.close();
+  }
+  throw new Error('Bootloader not responding. Unplug and re-plug EasyFSK and try again.');
+}
+
+async function flashImage(port, image) {
+  const link = await connectBootloader(port);
+  try {
+    const sig = (await stk(link, [STK_READ_SIGN], 3)).map(hex2).join('');
+    const chip = SIGNATURES[sig];
+    if (!chip) throw new Error(`Unexpected chip signature ${sig}, this is not an ATmega328 board. Aborting.`);
+    log(`Chip: ${chip} (signature ${sig}).`);
+
+    await stk(link, [STK_ENTER_PROGMODE]);
+    const pages = image.length / PAGE_SIZE;
+    const total = pages * 2;
+    let done = 0;
+
+    log(`Writing ${image.length} bytes (${pages} pages)…`);
+    status('Writing firmware…');
+    for (let a = 0; a < image.length; a += PAGE_SIZE) {
+      const w = a >> 1; // word address
+      await stk(link, [STK_LOAD_ADDRESS, w & 0xff, (w >> 8) & 0xff]);
+      await stk(link, [STK_PROG_PAGE, 0x00, PAGE_SIZE, 0x46 /* 'F' */, ...image.subarray(a, a + PAGE_SIZE)], 0, 2000);
+      progress(++done / total * 100);
+    }
+
+    log('Verifying…');
+    status('Verifying…');
+    for (let a = 0; a < image.length; a += PAGE_SIZE) {
+      const w = a >> 1;
+      await stk(link, [STK_LOAD_ADDRESS, w & 0xff, (w >> 8) & 0xff]);
+      const got = await stk(link, [STK_READ_PAGE, 0x00, PAGE_SIZE, 0x46], PAGE_SIZE, 2000);
+      for (let i = 0; i < PAGE_SIZE; i++) {
+        if (got[i] !== image[a + i])
+          throw new Error(`Verify failed at 0x${(a + i).toString(16)}: wrote ${hex2(image[a + i])}, read ${hex2(got[i])}. Please flash again.`);
+      }
+      progress(++done / total * 100);
+    }
+
+    await stk(link, [STK_LEAVE_PROGMODE]);
+    log('Verify OK, starting firmware.');
+  } finally {
+    await link.close();
+  }
+}
+
+// Opens the port at the firmware's speed, sends "~?" and returns the reported version line.
+async function readInstalledVersion(port) {
+  const link = new SerialLink(port);
+  try {
+    await link.open(APP_BAUD);
+  } catch (e) {
+    throw new Error('Failed to open serial port. Is another program using it?');
+  }
+  try {
+    await sleep(2500);           // opening the port resets the board; wait for bootloader to exit
+    link.flush();
+    await link.write([...new TextEncoder().encode('~?')]);
+    await sleep(1500);
+    const text = new TextDecoder().decode(Uint8Array.from(link.buf));
+    const m = text.match(/TinyFSK\s+([^\r\n]+)/);
+    if (!m) throw new Error('No answer from firmware. ' + (text.trim() ? `Received: "${text.trim().slice(0, 80)}"` : ''));
+    return { version: m[1].trim(), text };
+  } finally {
+    await link.close();
+  }
+}
+
+// ---------- firmware source ----------
+let latest = null;      // { version, tag, date, hex, notes, url }
+let latestImage = null;
+
+async function loadLatest() {
+  try {
+    const meta = await (await fetch('firmware/latest.json', { cache: 'no-cache' })).json();
+    const hexText = await (await fetch('firmware/' + meta.hex, { cache: 'no-cache' })).text();
+    latestImage = parseIntelHex(hexText);
+    latest = meta;
+    $('fwVersion').textContent = 'v' + meta.version;
+    $('fwDate').innerHTML = (meta.date ? ` · ${meta.date}` : '') +
+      (meta.url ? ` · <a href="${meta.url}" target="_blank" rel="noopener">release notes</a>` : '');
+    $('fwNotes').textContent = meta.notes || '';
+  } catch (e) {
+    $('fwVersion').textContent = 'not available';
+    $('fwNotes').textContent = 'Could not load the latest release (' + e.message + '). You can still flash a local .hex file.';
+    document.querySelector('input[value=file]').checked = true;
+    $('hexFile').disabled = false;
+  }
+  updateButtons();
+}
+
+async function selectedImage() {
+  if (document.querySelector('input[name=src]:checked').value === 'latest') {
+    if (!latestImage) throw new Error('Latest firmware not loaded.');
+    return { image: latestImage, label: 'v' + latest.version };
+  }
+  const f = $('hexFile').files[0];
+  if (!f) throw new Error('Choose a .hex file first.');
+  return { image: parseIntelHex(await f.text()), label: f.name };
+}
+
+// ---------- UI ----------
+let busy = false;
+const hasSerial = 'serial' in navigator;
+
+function updateButtons() {
+  const useFile = document.querySelector('input[name=src]:checked').value === 'file';
+  $('hexFile').disabled = !useFile || busy;
+  const ready = useFile ? $('hexFile').files.length > 0 : !!latestImage;
+  $('flashBtn').disabled = !hasSerial || busy || !ready;
+  $('checkBtn').disabled = !hasSerial || busy;
+}
+
+async function pickPort() {
+  try {
+    return await navigator.serial.requestPort();
+  } catch (e) {
+    return null; // user cancelled the chooser
+  }
+}
+
+async function run(task) {
+  if (busy) return;
+  const port = await pickPort();
+  if (!port) return;
+  busy = true; updateButtons();
+  $('log').textContent = '';
+  try {
+    await task(port);
+  } catch (e) {
+    progress(null);
+    status(e.message, 'err');
+    log('ERROR: ' + e.message);
+  } finally {
+    busy = false; updateButtons();
+  }
+}
+
+$('flashBtn').addEventListener('click', () => run(async port => {
+  const { image, label } = await selectedImage();
+  log(`Firmware: ${label}, ${image.length} bytes.`);
+  status('Connecting…');
+  progress(0);
+  await flashImage(port, image);
+  progress(100);
+  status(`Done. ${label} is installed.`, 'ok');
+}));
+
+$('checkBtn').addEventListener('click', () => run(async port => {
+  progress(null);
+  status('Reading firmware version…');
+  const { version, text } = await readInstalledVersion(port);
+  log(text.trim());
+  status('Installed: TinyFSK ' + version, 'ok');
+}));
+
+document.querySelectorAll('input[name=src]').forEach(r => r.addEventListener('change', updateButtons));
+$('hexFile').addEventListener('change', updateButtons);
+
+if (!hasSerial) $('unsupported').hidden = false;
+loadLatest();
+</script>
+</body>
+</html>
