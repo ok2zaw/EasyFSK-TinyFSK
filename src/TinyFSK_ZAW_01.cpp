@@ -1,5 +1,5 @@
 /****************************************************************************
-TinyFSK Version 2.2.0
+TinyFSK Version 2.2.1
 Copyright (C) 2013-2015 Andrew T. Flowers K0SM
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -21,6 +21,10 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
 IN THE SOFTWARE.
 ****************************************************************************
 Revisions:
+2.2.1:  Robust USOS: also re-send FIGS before a figure that follows CR or LF
+        (not only after a space).  Fixes e.g. WAE QTC times decoding as
+        letters when the previous QTC line ended with a number.
+        Thanks to Uwe, DK4WW, for the report.
 2.2.0:  ZAW_01: Serial set/get commands (L, T, l, t) for PTT/PA lead and tail
         timing, persisted to EEPROM.
 2.1.0:  ZAW_01: PTT sequencer
@@ -41,7 +45,7 @@ Revisions:
 #include "TimerOne.h"
 #include "EEPROM.h"
 
-#define VERSION "2.2.0 - OK2ZAW mods."
+#define VERSION "2.2.1 - OK2ZAW mods."
 
 //Arduino pins for PTT and FSK to control transmitter
 #define FSK_PIN 11
@@ -937,10 +941,12 @@ byte getNextSendChar()
       //echo('^');
       return FIGS_SHIFT;
     }
-    // Special "robust" USOS case--send FIGS after a space even if already in FIGS state and next
-    // character requires FIGS shift.  Note: when this is called
-    // sendingChar is the char we just *finished* sending
-    else if (usos == USOS_MMTTY_HACK && currentShiftState != LTRS_SHIFT && requiresFigures(asciiByte) && sendingChar == 0x04)
+    // Special "robust" USOS case--send FIGS after a space, CR or LF even if already in FIGS state
+    // and next character requires FIGS shift (many RX decoders unshift on space and/or CR/LF).
+    // Note: when this is called sendingChar is the char we just *finished* sending.
+    // Baudot 0x04 = space, 0x08 = CR, 0x02 = LF (same codes in both shifts).
+    else if (usos == USOS_MMTTY_HACK && currentShiftState != LTRS_SHIFT && requiresFigures(asciiByte)
+             && (sendingChar == 0x04 || sendingChar == 0x08 || sendingChar == 0x02))
     {
       //echo('^');
       return FIGS_SHIFT;

@@ -45,3 +45,19 @@ type/send, including the leading `~`; your terminal must send a CR or LF for
 
 Each set/get prints the full current configuration afterward so you can
 confirm the change.
+
+## Changelog
+
+### v2.2.1
+
+- Robust USOS fix: a FIGS shift is now re-sent before a figure that follows
+  CR or LF, not only after a space. Previously, when a line ended in FIGS
+  (e.g. a WAE QTC ending with a serial number), a time at the start of the
+  next line could be sent without FIGS and decoded as letters by receivers
+  that unshift on CR/LF. The `$BLANK` workaround is no longer needed.
+  Many thanks to Uwe, DK4WW, for the detailed report and testing with DXLog.
+
+### v2.2.0
+
+- Serial set/get commands (`L`, `T`, `l`, `t`) for PTT/PA lead and tail
+  timing, persisted to EEPROM.
