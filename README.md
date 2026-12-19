@@ -48,6 +48,11 @@ While in the `~` configuration menu:
 - `T` — PTT tail time, ms (after last bit)
 - `l` — PA lead time, ms (before PTT)
 - `t` — PA tail time, ms (after PTT)
+- `P` — show the current PTT/PA timing values
+
+These commands are not listed in the `~` menu and `?` does not print the
+timing values: both outputs are kept identical to v2.1.0 so that 2Tone keeps
+detecting the interface (see v2.2.2 below).
 
 Type the letter, then digits, then Enter to set a new value (saved to EEPROM
 immediately). Press Enter alone to view the current value without changing
@@ -67,10 +72,20 @@ type/send, including the leading `~`; your terminal must send a CR or LF for
 - Check the current PTT tail without changing it: `~T` then Enter
 - Start typing a value but cancel instead of committing it: `~L` then `~`
 
-Each set/get prints the full current configuration afterward so you can
-confirm the change.
+Each set/get prints the PTT/PA timing afterward so you can confirm the
+change. `~P` shows the timing without changing anything.
 
 ## Changelog
+
+### v2.2.2
+
+- 2Tone compatibility fix: the `~` menu and the `?` configuration output are
+  back to the short v2.1.0 format. 2Tone sends `~?` and reads only about
+  500 ms of the reply (~480 bytes at 9600 baud). The longer v2.2.x output
+  pushed the baud rate past that limit, so 2Tone did not detect EasyFSK.
+- PTT/PA timing is now shown by the new `~P` command and after each
+  `L`/`T`/`l`/`t` set or get. All other v2.2.1 features are unchanged,
+  including the robust USOS / WAE QTC fix.
 
 ### v2.2.1
 

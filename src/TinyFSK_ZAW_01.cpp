@@ -21,6 +21,10 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
 IN THE SOFTWARE.
 ****************************************************************************
 Revisions:
+2.2.2:  Restore the short 2.1.0 "~" menu and "?" configuration output so that
+        2Tone (which reads only ~500 ms of the "~?" response) detects the
+        interface again.  PTT/PA timing is now shown by the new "P" command
+        and after each L/T/l/t set/get.
 2.2.1:  Robust USOS: also re-send FIGS before a figure that follows CR or LF
         (not only after a space).  Fixes e.g. WAE QTC times decoding as
         letters when the previous QTC line ended with a number.
@@ -45,7 +49,7 @@ Revisions:
 #include "TimerOne.h"
 #include "EEPROM.h"
 
-#define VERSION "2.2.1 - OK2ZAW mods."
+#define VERSION "2.2.2 - OK2ZAW mods."
 
 //Arduino pins for PTT and FSK to control transmitter
 #define FSK_PIN 11
@@ -103,6 +107,7 @@ Revisions:
 #define COMMAND_50BAUD '5'
 #define COMMAND_75BAUD '7'
 #define COMMAND_DUMP_CONFIG '?'
+#define COMMAND_DUMP_TIMING 'P'   // show PTT/PA timing and the L/T/l/t commands
 #define COMMAND_SET_PTT_LEAD 'L'  // main relay: time before first start bit
 #define COMMAND_SET_PTT_TAIL 'T'  // main relay: time after last stop bit
 #define COMMAND_SET_PA_LEAD  'l'  // PA/amp stage: time before main relay
@@ -146,6 +151,7 @@ void initTimer();
 void timerISR();
 void displayConfigurationPrompt();
 void displayConfiguration();
+void displayTimingConfiguration();
 void processHalfBit();
 void resetChar();
 void resetSendBuffer();
@@ -525,6 +531,12 @@ void handleConfigurationCommand(byte b)
         // we dump it out below
         break;
       }
+      case (COMMAND_DUMP_TIMING):
+      {
+        displayTimingConfiguration();
+        configurationMode = false;
+        return;
+      }
       case (COMMAND_SET_PTT_LEAD):
       case (COMMAND_SET_PTT_TAIL):
       case (COMMAND_SET_PA_LEAD):
@@ -623,7 +635,7 @@ void applyNumericEntry()
       }
     }
   }
-  displayConfiguration();
+  displayTimingConfiguration();
   numericEntryMode = false;
   configurationMode = false;
 }
@@ -727,11 +739,11 @@ void displayConfigurationPrompt()
   Serial.write("   4    Set 45.45 baud\n");
   Serial.write("   5    Set 50.0 baud\n");
   Serial.write("   7    Set 75.0 baud\n");
-  Serial.print(F("   L    Set/get PTT lead time, ms (before first bit)\n"));
-  Serial.print(F("   T    Set/get PTT tail time, ms (after last bit)\n"));
-  Serial.print(F("   l    Set/get PA lead time, ms (before PTT)\n"));
-  Serial.print(F("   t    Set/get PA tail time, ms (after PTT)\n"));
   Serial.write("\n   ?    Show current configuration\n");
+  // NOTE: keep this menu and displayConfiguration() byte-identical to 2.1.0.
+  // 2Tone sends "~?" and parses only the first ~480 bytes of the reply
+  // (500 ms at 9600 baud); longer output hides the speed from it.
+  // The PTT/PA timing commands are listed by the 'P' command instead.
 }
 
 /**
@@ -756,7 +768,15 @@ void displayConfiguration()
      Serial.write(" mark = logical HIGH");
   }
   Serial.write("\n");
+}
 
+/**
+* Prints the PTT/PA sequencer timing and the commands that change it.
+* Kept separate from displayConfiguration() for 2Tone compatibility.
+*/
+void displayTimingConfiguration()
+{
+  Serial.print(F("\nPTT/PA timing:\n"));
   Serial.print(F("   PTT lead (ms): "));
   Serial.print(pttLeadMillis);
   Serial.write("\n");
@@ -772,6 +792,8 @@ void displayConfiguration()
   Serial.print(F("   PA tail  (ms): "));
   Serial.print(ptt_PA_TailMillis);
   Serial.write("\n");
+  Serial.print(F("Set/get with ~L, ~T (PTT lead/tail) or ~l, ~t (PA lead/tail),\n"
+                 "then digits and Enter.\n"));
 }
 
 /******************************************************************
