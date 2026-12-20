@@ -21,6 +21,10 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
 IN THE SOFTWARE.
 ****************************************************************************
 Revisions:
+2.2.3:  Fix send buffer counter overflow: it was a byte, so after 255 queued
+        characters it wrapped to 0 and the buffered text was lost.  Ignore
+        input bytes >= 127, which read past the end of the ASCII->Baudot table
+        and sent random symbols.
 2.2.2:  Restore the short 2.1.0 "~" menu and "?" configuration output so that
         2Tone (which reads only ~500 ms of the "~?" response) detects the
         interface again.  PTT/PA timing is now shown by the new "P" command
@@ -49,7 +53,7 @@ Revisions:
 #include "TimerOne.h"
 #include "EEPROM.h"
 
-#define VERSION "2.2.2 - OK2ZAW mods."
+#define VERSION "2.2.3 - OK2ZAW mods."
 
 //Arduino pins for PTT and FSK to control transmitter
 #define FSK_PIN 11
@@ -346,7 +350,7 @@ boolean space = HIGH;   //Low indicates 0V on the FSK pin
 
 // Buffer management variables to handle TX text input
 byte sendBufferArray[SEND_BUFFER_SIZE];  // size of TX buffer
-byte sendBufferBytes = 0;    // number of bytes unsent in TX buffer
+int sendBufferBytes = 0;     // number of bytes unsent in TX buffer (int: buffer is > 255)
 byte lastAsciiByteSent = 0;  // needed to echo back sent characters to terminal
 boolean endWhenBufferEmpty = true;  //flag to kill TX when buffer empty (']')
 
@@ -932,6 +936,12 @@ void resetSendBuffer()
 */
 void addToSendBuffer(byte newByte)
 {
+  // asciiToBaudot[] covers only 0..126; DEL and 8-bit bytes have no
+  // Baudot equivalent and would index past the end of the table.
+  if (newByte >= sizeof(asciiToBaudot) / sizeof(asciiToBaudot[0]))
+  {
+    return;
+  }
   if (sendBufferBytes < SEND_BUFFER_SIZE)
   {
     sendBufferBytes++;

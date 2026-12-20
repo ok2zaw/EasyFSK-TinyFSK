@@ -77,6 +77,15 @@ change. `~P` shows the timing without changing anything.
 
 ## Changelog
 
+### v2.2.3
+
+- Fixed text loss in long messages: the TX buffer counter could hold only
+  255 characters, so after 255 queued characters it wrapped to 0 and the
+  buffered text was dropped. The full 500-character buffer now works.
+- Bytes 127 and above (DEL, 8-bit/accented characters) are now ignored.
+  Before, they read past the end of the ASCII-to-Baudot table and sent random
+  symbols.
+
 ### v2.2.2
 
 - 2Tone compatibility fix: the `~` menu and the `?` configuration output are
